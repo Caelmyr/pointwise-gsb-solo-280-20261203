@@ -71,6 +71,10 @@
             <textarea id="settings" rows="11" spellcheck="false" aria-label="Measurement settings in JSON"></textarea>
             <button id="save-controls" type="button" class="small">Remember these settings</button>
           </details>
+          <div id="sheet-controls" class="row" hidden>
+            <label>Attach signed 值机单 <select id="commitment-picker" aria-label="Saved value-machine commitment"></select></label>
+            <button id="attach-sheet" type="button" class="small">Attach signed sheet</button>
+          </div>
           <div class="row action-row"><button id="measure" class="primary" type="button">Measure</button><button id="save" type="button" disabled>Save finding</button></div>
         </div>
       </article>

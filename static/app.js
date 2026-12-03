@@ -3,7 +3,7 @@ const state = { library: [], tools: [], session: null, tool: 'original', frameKe
 const groups = [
   ['Setup', ['original', 'fixture', 'texture']],
   ['Material measurements', ['motion', 'strain', 'trajectory', 'gauges', 'path']],
-  ['Evidence', ['timing', 'footprints', 'return', 'pull-image']],
+  ['Evidence', ['timing', 'cuesheet', 'sheetaudit', 'oblique', 'footprints', 'return', 'pull-image']],
   ['Instrument checks', ['registration', 'clocks', 'drift', 'metrology', 'repeat']],
 ];
 
@@ -85,6 +85,8 @@ function selectTool(key) {
   ui.settings.value = JSON.stringify(knobs, null, 2);
   ui['frame-controls'].hidden = action.input_kind !== 'pair';
   ui['witness-controls'].hidden = !action.allows_separate_witness_case;
+  ui['sheet-controls'].hidden = key !== 'sheetaudit';
+  if (key === 'sheetaudit') populateCommitments().catch(error => showNotice(error.message, true));
   if (action.input_kind === 'pair') {
     const list = frameOptions();
     options(ui.reference, list, knobs.reference ?? state.session.case.reference);
@@ -175,6 +177,25 @@ function memoBlocks(record) {
   if (id === 'gauges') return obs.gauges.map(row => [row.id, percent(row.measured_strain_bounds[1])]);
   if (id === 'path') return obs.native_material_regions.map(row => [row.id, percent(row.observed_extrema_only?.greatest_observed_axial_strain)]);
   if (id === 'timing') return [['Fixed overhead', `${obs.timing_model.fixed_time_ms.toFixed(3)} ms`], ['Per row', `${obs.timing_model.additional_time_per_row_ms.toFixed(4)} ms`], ['Held result', obs.readout_fit_status]];
+  if (id === 'cuesheet') {
+    const edges = obs.cue_edges ?? [];
+    const first = edges.length ? Math.min(...edges.map(e => Number(e.edge_clock_ns))) : 0;
+    return [
+      ['Junction edges', edges.map(e => `${e.station} +${((Number(e.edge_clock_ns) - first) / 1e6).toFixed(2)}ms`).join('  ')],
+      ['Hard conflicts', String(obs.hard_conflict_count ?? 0)],
+      ['Recommended', obs.recommended_policy === 'camera_reserve' ? 'Reserve camera · protect G2' : 'Early issue · all stations'],
+      ['Saved selection', obs.selected_policy === 'camera_reserve' ? 'camera_reserve' : obs.selected_policy]];
+  }
+  if (id === 'sheetaudit') return [
+    ['Commitment', obs.commitment_fulfilled ? 'honored' : 'not fully honored'],
+    ['Honored stations', (obs.honored_capture_stations ?? []).join(', ') || '-'],
+    ['Missing windows', (obs.missing_target_windows ?? []).join(', ') || '-'],
+    ['Actual program', obs.program_match?.actual_program ?? '-']];
+  if (id === 'oblique') return [
+    ['Jaw direction', obs.jaw_direction_angle_deg == null ? 'not established' : `${obs.jaw_direction_angle_deg.toFixed(2)}°`],
+    ['Matched G2 prints', `${obs.matched_print_count}/4`],
+    ['Oblique strain', obs.oblique_geometry ? `${obs.oblique_geometry.oblique_microstrain.toFixed(0)} µε` : 'no transform'],
+    ['Verdict', obs.verdict.replace(/_/g, ' ')]];
   if (id === 'footprints') return obs.region_footprint_reports.map(row => [row.id, `${row.full_footprint_qualified} supported exposures`]);
   if (id === 'registration') return [['Paired sensor sites', obs.paired_native_pixel_count], ['Original overlap', percent(obs.paired_original_fraction)]];
   if (id === 'clocks') return [['Clock status', obs.status], ['Clock fit residual', `${obs.clock_fit.fitted_residual_sigma_ns} ns`]];
@@ -238,6 +259,29 @@ async function teaching() {
   await refreshLibrary(); await openCase(result.case.id);
 }
 
+async function populateCommitments() {
+  const all = await endpoint('/api/findings');
+  const sheets = all.filter(row => row.operation === 'cuesheet');
+  const picker = ui['commitment-picker'];
+  picker.replaceChildren(...(sheets.length
+    ? sheets.map(row => new Option(`${row.name} · ${row.case_id.slice(3, 15)}`, row.id))
+    : [new Option('No saved 值机单 finding yet — run Value-machine sheet on a P0 bag first', '')]));
+  ui['attach-sheet'].disabled = sheets.length === 0;
+}
+
+async function attachSignedSheet() {
+  const findingId = ui['commitment-picker'].value;
+  if (!findingId) throw new Error('Choose a saved 值机单 finding first.');
+  const found = await endpoint(`/api/findings/${findingId}`);
+  const sheet = found.result?.observations?.signed_sheet;
+  if (!sheet) throw new Error('That finding does not contain a signed sheet.');
+  let controls = {};
+  try { controls = JSON.parse(ui.settings.value || '{}'); } catch { controls = {}; }
+  controls.signed_sheet = sheet;
+  ui.settings.value = JSON.stringify(controls, null, 2);
+  showNotice(`Attached signed sheet ${sheet.selected_policy} for ${sheet.specimen}; press Measure to audit this return.`);
+}
+
 on('demo', 'click', teaching);
 on('landing-demo', 'click', teaching);
 on('case-picker', 'change', async () => { if (ui['case-picker'].value) await openCase(ui['case-picker'].value); });
@@ -266,6 +310,7 @@ on('save-controls', 'click', async () => {
     settings: {...workspace.settings, [state.tool]: settingsDocument()}}, 'PUT');
   showNotice('Work settings saved');
 });
+on('attach-sheet', 'click', attachSignedSheet);
 on('reproduce', 'click', async () => {
   if (!state.finding) return;
   await endpoint(`/api/findings/${state.finding.id}/reproduce`, {method: 'POST'});
@@ -280,14 +325,15 @@ on('import-kind', 'change', () => {
 });
 on('import-form', 'submit', async event => {
   event.preventDefault();
-  const data = new FormData(event.currentTarget);
+  const form = event.currentTarget;
+  const data = new FormData(form);
   const kind = data.get('kind');
   const evidence = kind === 'evidence';
   data.delete('kind');
   if (kind !== 'typed') data.delete('metadata');
   const route = evidence ? '/api/exchange' : kind === 'typed' ? '/api/cases/typed' : '/api/cases';
   const result = await endpoint(route, {method: 'POST', body: data});
-  ui['import-dialog'].close(); event.currentTarget.reset();
+  ui['import-dialog'].close(); form.reset();
   await refreshLibrary();
   if (evidence) await openFinding(result.id); else await openCase(result.case.id);
   showNotice('Imported original evidence');

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from .contracts import Error, finite_json, ident, integer, object_
 from .clocks import assess_sync
+from .causal_sheet import audit_sheet, build_cuesheet, oblique_margin
 from .drift import assess_fixture_drift
 from .gauges import gauge_report
 from .geometry import fixture_calibration
@@ -51,6 +52,12 @@ CATALOG = {
                       'Reconstruct local finite strain through measured time. Find the independent load readings bracketing any frame.', 'timeline'),
     'timing': Operation('Camera readout', 'Check the measured limits of recorded camera operation',
                         'Fit original ready edges versus sensor row count and audit actual frame intervals using a held trial.', 'case'),
+    'cuesheet': Operation('Value-machine sheet (值机单)', 'Build and causally replay the one-camera junction run sheet',
+                          'Calibrate the same camera from its held readout trials, take the real 19000-ADU junction edges and in-situ G1/G2/G3 rows, then replay early-issue versus camera-reserve programs in chronological order.', 'case'),
+    'sheetaudit': Operation('Signed sheet return audit (值机复核)', 'Check actual return exposures against the signed commitment',
+                            'Verify each return frame real clock, recorded command, cue edge, original rows and mask; measure the same in-situ axial stretch from the front reference; keep unphotographed spikes pending.', 'case'),
+    'oblique': Operation('Oblique clamp margin (斜夹余量)', 'Read the real jaw direction and the G2 oblique print transform',
+                          'Localize both actual clamp mouths and the four G2 prints on r0/r1, fit the local affine, convert the jaw unit vector to oblique microstrain with conservative error and judge the 13350 line.', 'case'),
     'footprints': Operation('Material view coverage', 'Find each material location with adequate native support',
                              'Compare camera row limits and actual support over time for each required original material location.', 'case'),
     'registration': Operation('Registered source view', 'Compare actual original source coverage after fixture calibration',
@@ -142,6 +149,12 @@ def calculate(method, case, raw=None, independent=None):
         report, arrays = inspect_paths(case, settings)
     elif method == 'timing':
         report, arrays = assess_readout(case, settings)
+    elif method == 'cuesheet':
+        report, arrays = build_cuesheet(case, settings)
+    elif method == 'sheetaudit':
+        report, arrays = audit_sheet(case, settings)
+    elif method == 'oblique':
+        report, arrays = oblique_margin(case, settings)
     elif method == 'footprints':
         report, arrays = material_coverage(case, settings)
     elif method == 'registration':
@@ -199,6 +212,18 @@ def start_settings(case):
         'path': {**time, 'minimum_region_subsets': 4, 'sample_grid_side': 3,
                  'derive_clock_from_actual_common_pulses': case.asset('sync') is not None},
         'timing': {},
+        'cuesheet': {'maximum_readout_holdout_residual_ms': .060,
+                     'extra_readout_margin_ms': .03, 'cue_threshold_adu': 19000, 'sample_rows': 31,
+                     'clock_verify_limit_ms': .15, 'selected_policy': 'recommended',
+                     'reserve_capture_stations': ['G2', 'G3']},
+        'sheetaudit': {'measurement_line_strain': .103, 'minimum_material_window_support': .90,
+                       'dic_radius_px': 7, 'dic_search_radius_px': 26, 'dic_minimum_score': .60,
+                       'dic_column_start': 56, 'dic_column_end': 206, 'dic_column_step': 10,
+                       'dic_row_offsets': [-4, -2, 0, 2, 4]},
+        'oblique': {'jaw_guides': [[81, 50], [198, 171]],
+                    'g2_print_guides_r0': [[48, 53], [258, 53], [48, 194], [128, 214]],
+                    'marker_error_px': .04, 'minimum_oblique_microstrain': 13350,
+                    'monte_carlo_iterations': 4000, 'monte_carlo_seed': 2806},
         'footprints': {'regions': normal_regions, 'maximum_sampling_gap_ms': 42},
         'registration': {**core, 'readouts': [[center_x,center_y]]},
         'clocks': {},
