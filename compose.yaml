@@ -1,0 +1,16 @@
+name: drawpath-280
+services:
+  inspection:
+    build:
+      context: .
+      network: none
+    image: drawpath:280
+    network_mode: bridge
+    init: true
+    ports:
+      - "127.0.0.1:${DRAWPATH_HOST_PORT:-20680}:8080"
+    volumes:
+      - recordings:/workbench
+volumes:
+  recordings:
+    name: ${DRAWPATH_VOLUME:-drawpath-280-recordings}

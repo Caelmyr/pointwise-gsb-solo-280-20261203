@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DrawPath — Material image lab</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+<header class="masthead">
+  <a class="wordmark" href="/">DrawPath<span>Material image lab</span></a>
+  <div class="top-actions">
+    <button id="demo" type="button" class="primary">Open teaching sample</button>
+    <button id="show-import" type="button">Import archive</button>
+  </div>
+</header>
+<main class="layout">
+  <aside class="sidebar">
+    <div class="case-section">
+      <label for="case-picker">Original study</label>
+      <select id="case-picker"><option value="">Select a study</option></select>
+    </div>
+    <nav id="operations" aria-label="Measurement tools"></nav>
+    <div class="saved-section">
+      <h2>Saved findings</h2>
+      <div id="saved-list" class="compact-list"></div>
+    </div>
+  </aside>
+  <div id="landing" class="landing">
+    <p class="eyebrow">Original material imaging</p>
+    <h1>Keep the strain history with the material.</h1>
+    <p>Follow observed speckle motion, inspect the recorded camera intervals, and compare independent next-pull readings on the same material sites.</p>
+    <button id="landing-demo" type="button" class="primary">Open teaching sample</button>
+  </div>
+  <section id="workspace" class="workspace" hidden aria-labelledby="study-title">
+    <div class="study-header">
+      <div>
+        <p class="eyebrow" id="study-scope"></p>
+        <h1 id="study-title"></h1>
+        <p id="study-meta" class="study-meta"></p>
+      </div>
+      <a id="original-link" class="button">Download original ZIP</a>
+    </div>
+    <div class="measure-shell">
+      <article class="panel native">
+        <div class="panel-heading">
+          <div><h2>Native detector</h2><p id="frame-description">Recorded coordinates</p></div>
+          <select id="frame-picker" aria-label="Original camera frame"></select>
+        </div>
+        <figure class="screen">
+          <canvas id="native-image" aria-label="Original detector preview for the selected frame"></canvas>
+        </figure>
+        <div class="frame-meta">
+          <div id="native-point">Select a pixel to read its original value.</div>
+          <div class="frame-links"><a id="frame-original">Original image</a><a id="frame-support">Original mask</a></div>
+        </div>
+      </article>
+      <article class="panel controls">
+        <div class="panel-heading"><div><h2 id="operation-title"></h2><p id="operation-description"></p></div></div>
+        <div class="operator">
+          <div id="frame-controls" class="row" hidden>
+            <label>Reference frame <select id="reference"></select></label>
+            <label>Target frame <select id="target"></select></label>
+          </div>
+          <div id="witness-controls" hidden>
+            <label>Independent return <select id="witness"></select></label>
+          </div>
+          <details>
+            <summary>Measurement settings</summary>
+            <textarea id="settings" rows="11" spellcheck="false" aria-label="Measurement settings in JSON"></textarea>
+            <button id="save-controls" type="button" class="small">Remember these settings</button>
+          </details>
+          <div class="row action-row"><button id="measure" class="primary" type="button">Measure</button><button id="save" type="button" disabled>Save finding</button></div>
+        </div>
+      </article>
+    </div>
+    <article id="result" class="panel result" hidden>
+      <div class="panel-heading">
+        <div><h2 id="result-title"></h2><p id="result-caption"></p></div>
+        <div class="row result-actions" id="finding-actions" hidden>
+          <button id="reproduce" type="button">Recalculate from originals</button>
+          <a class="button" id="export-table">CSV</a><a class="button" id="export-evidence">Evidence ZIP</a>
+        </div>
+      </div>
+      <div id="result-summary" class="result-summary" aria-live="polite"></div>
+      <img id="result-view" alt="Visualization of the original material measurements">
+      <details class="values">
+        <summary>Original readings and settings</summary>
+        <pre id="result-details"></pre>
+      </details>
+    </article>
+  </section>
+</main>
+<p id="notice" role="status" aria-live="polite" class="notice" hidden></p>
+<dialog id="import-dialog">
+  <form id="import-form">
+    <h2>Import a study</h2>
+    <label>Archive type<select name="kind" id="import-kind"><option value="source">Original camera ZIP</option><option value="typed">Typed detector stack (NPZ)</option><option value="evidence">Saved evidence ZIP</option></select></label>
+    <label>Archive file<input name="archive" type="file" accept=".zip,.npz" required></label>
+    <label id="typed-controls" hidden>Typed detector sidecard (JSON)<textarea name="metadata" id="typed-sidecard" rows="5" placeholder='{"specimen":"Sample-1","sensor":{"pitch_mm":[0.1,0.1]}}'></textarea></label>
+    <label>Notes<input name="notes" maxlength="400" placeholder="Optional"></label>
+    <div class="row"><button id="cancel-import" type="button">Cancel</button><button type="submit" class="primary">Open archive</button></div>
+  </form>
+</dialog>
+</body>
+</html>
